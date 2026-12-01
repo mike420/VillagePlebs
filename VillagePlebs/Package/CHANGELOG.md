@@ -7,6 +7,17 @@
 </thead>
 <tbody>
   <tr>
+    <td>1.0.8</td>
+    <td>
+    <ul>
+      <li>Chat orders now follow your words: "stay here", "wait here" and "guard here" no longer make a companion come to you, and "stay close" sets a defensive style.</li>
+      <li>Every companion at home now steps off a bed it is standing on, not just the first.</li>
+      <li>A companion that gets unstuck tries a side-step first again the next time, instead of jumping or teleporting straight away.</li>
+      <li>Removed a leftover debug check that wrote font warnings to the log.</li>
+    </ul>
+    </td>
+  </tr>
+  <tr>
     <td>1.0.7</td>
     <td>
     <ul>

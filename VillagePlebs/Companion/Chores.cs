@@ -82,12 +82,10 @@ namespace VillagePlebs
             st.Remember(P("villagepleb_chores_got_up", why));
         }
 
-        private static float _nextOffBed;
-
         private static void OffBed(BrainState st)
         {
-            if (Time.time < _nextOffBed) return;
-            _nextOffBed = Time.time + 2f;
+            if (Time.time < st.NextOffBed) return;
+            st.NextOffBed = Time.time + 2f;
             Humanoid me = st.Body;
             if (!Physics.Raycast(me.transform.position + Vector3.up * 0.3f, Vector3.down, out RaycastHit under, 1.2f, ~0, QueryTriggerInteraction.Ignore)) return;
             Bed bed = under.collider.GetComponentInParent<Bed>();

@@ -66,11 +66,21 @@ namespace VillagePlebs
 
         private static string Plain(string s) => new string(s.Normalize(NormalizationForm.FormD).Where(ch => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray());
 
+        // The words that come first in what was said, the longest of those that start there: "stay here" is stay, not "here" (come),
+        // and "stay close" is defensive, not stay. It used to take the first order in the list with any of its words anywhere.
         private static string ByWords(string rest)
         {
             string r = rest.ToLowerInvariant();
-            foreach (var i in Intents) if (i.words.Any(w => r.Contains(w))) return i.id;
-            return null;
+            string best = null;
+            int bestAt = int.MaxValue, bestLength = 0;
+            foreach (var i in Intents)
+                foreach (string w in i.words)
+                {
+                    int at = r.IndexOf(w, StringComparison.Ordinal);
+                    if (at < 0 || at > bestAt || at == bestAt && w.Length <= bestLength) continue;
+                    best = i.id; bestAt = at; bestLength = w.Length;
+                }
+            return best;
         }
 
         private static void Do(Humanoid c, Player me, string intent, string said)

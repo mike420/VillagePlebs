@@ -424,16 +424,4 @@ namespace VillagePlebs
             return true;
         }
     }
-
-    [HarmonyPatch(typeof(Character), "UpdateMotion")]
-    internal static class Character_UpdateMotion_Held
-    {
-        private static readonly AccessTools.FieldRef<Character, Rigidbody> Body = AccessTools.FieldRefAccess<Character, Rigidbody>("m_body");
-
-        private static bool Prefix(Character __instance)
-        {
-            Rigidbody body = Body(__instance);
-            return body == null || !body.isKinematic || !Companion.Is(__instance);
-        }
-    }
 }

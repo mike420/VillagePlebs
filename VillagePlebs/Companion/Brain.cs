@@ -89,7 +89,7 @@ namespace VillagePlebs
         public Vector3 WorkSpot;
         public float NextWorkLook, NextDoorLook, NextUpgradeLook, YieldUntil;
         public float NextApartLook;
-        public float NextBedLook;
+        public float NextBedLook, NextOffBed;
         public int RanFrame; public float RanAt;
         public bool MadeAsOwner;
         public Humanoid ApartFrom;
@@ -751,9 +751,9 @@ namespace VillagePlebs
             Vector3 here = st.Body.transform.position;
             bool noProgress = Vector3.Distance(here, st.StuckFrom) < 0.75f;
             st.StuckFrom = here;
-            st.StuckDistance = d;
             st.StuckFor = noProgress ? st.StuckFor + 1 : 0;
             if (!noProgress && d < st.StuckDistance - 2f) st.UnstickStage = 0;
+            st.StuckDistance = d;
             bool noWay = d > 6f && !HavePath(st.Ai, master.transform.position);
             if (st.StuckFor >= 3 || (noWay && st.StuckFor >= 1)) { st.StuckFor = 0; return true; }
             return false;
