@@ -34,7 +34,7 @@ namespace VillagePlebs
         private SkinnedMeshRenderer _eyes;
         private const float PanPerPixel = 0.004f, LowestPan = -1.4f, HighestPan = 0.4f;
 
-        private GameObject _beardGroup, _vanillaLook, _einherjarLook;
+        private GameObject _beardGroup, _vanillaLook, _bodyLook;
         private RectTransform _lookContent;
         private RawImage _previewImg;
         private Button _maleBtn, _femaleBtn;
@@ -59,7 +59,7 @@ namespace VillagePlebs
             _companion = c;
             Id = Companion.IdOf(c);
             Current = Looks.Of(c);
-            if (string.IsNullOrEmpty(Current.EiLook)) Current.EiLook = EinherjarLook.DefaultLook();
+            if (string.IsNullOrEmpty(Current.EiLook)) Current.EiLook = BetterBodiesLook.DefaultLook();
             if (Current.EiTattoos == null) Current.EiTattoos = "";
             if (Current.EiUnderwear == null) Current.EiUnderwear = "";
         }
@@ -124,34 +124,34 @@ namespace VillagePlebs
             _hairToneSlider = MakeSlider(Section(vanilla, T("villagepleb_looks_hair_tone"), "HairTone"), Current.HairTone, v => { Current.HairTone = v; ApplyToClone(); });
             _hairShadeSlider = MakeSlider(Section(vanilla, T("villagepleb_looks_hair_shade"), "HairShade"), Current.HairShade, v => { Current.HairShade = v; ApplyToClone(); });
 
-            if (EinherjarLook.Available) BuildEinherjarLook(list);
+            if (BetterBodiesLook.Available) BuildBodyLook(list);
         }
 
-        private void BuildEinherjarLook(Transform list)
+        private void BuildBodyLook(Transform list)
         {
-            _einherjarLook = Stack(Widgets.Child(list, "EinherjarLook"), SectionGap, new RectOffset(0, 0, 0, 0));
-            Transform einherjar = _einherjarLook.transform;
-            EinherjarSlider(Section(einherjar, T("villagepleb_looks_eyes"), "EyeColour"), "EyeHue");
-            EinherjarSlider(Section(einherjar, T("villagepleb_looks_eye_rich"), "EyeRich"), "EyeSaturation");
-            EinherjarSlider(Section(einherjar, T("villagepleb_looks_eye_shade"), "EyeShade"), "EyeValue");
-            EinherjarSlider(Section(einherjar, T("villagepleb_looks_eye_glow"), "EyeGlow"), "Glow");
-            Transform iris = Section(einherjar, T("villagepleb_looks_iris"), "IrisSize");
-            EinherjarSlider(iris, "IrisSize");
+            _bodyLook = Stack(Widgets.Child(list, "BetterBodiesLook"), SectionGap, new RectOffset(0, 0, 0, 0));
+            Transform bodies = _bodyLook.transform;
+            BodySlider(Section(bodies, T("villagepleb_looks_eyes"), "EyeColour"), "EyeHue");
+            BodySlider(Section(bodies, T("villagepleb_looks_eye_rich"), "EyeRich"), "EyeSaturation");
+            BodySlider(Section(bodies, T("villagepleb_looks_eye_shade"), "EyeShade"), "EyeValue");
+            BodySlider(Section(bodies, T("villagepleb_looks_eye_glow"), "EyeGlow"), "Glow");
+            Transform iris = Section(bodies, T("villagepleb_looks_iris"), "IrisSize");
+            BodySlider(iris, "IrisSize");
             BuildHideIris(iris);
-            BuildUnderwear(einherjar);
-            BuildTattoos(einherjar);
+            BuildUnderwear(bodies);
+            BuildTattoos(bodies);
         }
 
         // Underwear colour: hue, saturation and brightness over the underwear's own shading
-        private void BuildUnderwear(Transform einherjar)
+        private void BuildUnderwear(Transform bodies)
         {
-            UnderwearSlider(Section(einherjar, T("villagepleb_looks_underwear"), "UnderwearColour"), 0);
-            UnderwearSlider(Section(einherjar, T("villagepleb_looks_underwear_rich"), "UnderwearRich"), 1);
-            UnderwearSlider(Section(einherjar, T("villagepleb_looks_underwear_shade"), "UnderwearShade"), 2);
+            UnderwearSlider(Section(bodies, T("villagepleb_looks_underwear"), "UnderwearColour"), 0);
+            UnderwearSlider(Section(bodies, T("villagepleb_looks_underwear_rich"), "UnderwearRich"), 1);
+            UnderwearSlider(Section(bodies, T("villagepleb_looks_underwear_shade"), "UnderwearShade"), 2);
         }
 
         private void UnderwearSlider(Transform section, int part) =>
-            MakeSlider(section, EinherjarLook.UnderwearPart(Current.EiUnderwear, part), v => { Current.EiUnderwear = EinherjarLook.SetUnderwearPart(Current.EiUnderwear, part, v); ApplyToClone(); });
+            MakeSlider(section, BetterBodiesLook.UnderwearPart(Current.EiUnderwear, part), v => { Current.EiUnderwear = BetterBodiesLook.SetUnderwearPart(Current.EiUnderwear, part, v); ApplyToClone(); });
 
         // A tick under the iris size: the iris drawn as plain colour with no pupil, coloured by the eye sliders above
         private void BuildHideIris(Transform section)
@@ -159,20 +159,20 @@ namespace VillagePlebs
             const float tick = 22f;
             GameObject row = Widgets.Child(section, "HideIris");
             Height(row, tick);
-            _hideIris = GameUi.Check(row.transform, Vector2.zero, tick, EinherjarLook.Get(Current.EiLook, "HideIris") > 0.5f, on => SetEinherjarField("HideIris", on ? 1f : 0f));
+            _hideIris = GameUi.Check(row.transform, Vector2.zero, tick, BetterBodiesLook.Get(Current.EiLook, "HideIris") > 0.5f, on => SetBodyField("HideIris", on ? 1f : 0f));
             TMP_Text label = Widgets.Label(row.transform, T("villagepleb_looks_hide_iris"), 16f, Theme.Text, TextAlignmentOptions.MidlineLeft);
             Widgets.Place(label.gameObject, Vector2.zero, Vector2.one, new Vector2(tick + 8f, 0f), Vector2.zero);
         }
 
-        private void BuildTattoos(Transform einherjar)
+        private void BuildTattoos(Transform bodies)
         {
-            string[] areas = EinherjarLook.TattooAreas();
+            string[] areas = BetterBodiesLook.TattooAreas();
             _tattooDesigns = new TMP_Text[areas.Length];
             _tattooInks = new TMP_Text[areas.Length];
             for (int i = 0; i < areas.Length; i++)
             {
                 int area = i;
-                Transform section = Section(einherjar, T("villagepleb_looks_tattoo_area", areas[area]), "Tattoo" + area);
+                Transform section = Section(bodies, T("villagepleb_looks_tattoo_area", areas[area]), "Tattoo" + area);
                 _tattooDesigns[area] = PickerRow(section, () => StepTattoo(area, -1, 0), () => StepTattoo(area, 1, 0));
                 _tattooInks[area] = PickerRow(section, () => StepTattoo(area, 0, -1), () => StepTattoo(area, 0, 1));
             }
@@ -180,21 +180,21 @@ namespace VillagePlebs
 
         private void StepTattoo(int area, int designBy, int inkBy)
         {
-            int designs = EinherjarLook.TattooDesignNames(area).Length + 1, inks = EinherjarLook.TattooInkNames().Length;
+            int designs = BetterBodiesLook.TattooDesignNames(area).Length + 1, inks = BetterBodiesLook.TattooInkNames().Length;
             if (inks == 0) return;
-            int design = (EinherjarLook.TattooDesign(Current.EiTattoos, area) + designBy + designs) % designs;
-            int ink = (EinherjarLook.TattooInk(Current.EiTattoos, area) + inkBy + inks) % inks;
-            Current.EiTattoos = EinherjarLook.SetTattoo(Current.EiTattoos, area, design, ink);
+            int design = (BetterBodiesLook.TattooDesign(Current.EiTattoos, area) + designBy + designs) % designs;
+            int ink = (BetterBodiesLook.TattooInk(Current.EiTattoos, area) + inkBy + inks) % inks;
+            Current.EiTattoos = BetterBodiesLook.SetTattoo(Current.EiTattoos, area, design, ink);
             Refresh();
             ApplyToClone();
         }
 
-        private void EinherjarSlider(Transform section, string field) =>
-            MakeSlider(section, EinherjarLook.Get(Current.EiLook, field), v => SetEinherjarField(field, v));
+        private void BodySlider(Transform section, string field) =>
+            MakeSlider(section, BetterBodiesLook.Get(Current.EiLook, field), v => SetBodyField(field, v));
 
-        private void SetEinherjarField(string field, float value)
+        private void SetBodyField(string field, float value)
         {
-            Current.EiLook = EinherjarLook.Set(Current.EiLook, field, value);
+            Current.EiLook = BetterBodiesLook.Set(Current.EiLook, field, value);
             ApplyToClone();
         }
 
@@ -331,7 +331,7 @@ namespace VillagePlebs
                 RenderSettings.ambientMode = AmbientMode.Flat;
                 RenderSettings.ambientLight = new Color(0.45f, 0.4f, 0.35f);
                 RenderSettings.ambientIntensity = 1.2f;
-                _cam.backgroundColor = EinherjarLook.Drawn(_clone) ? PreviewSolid : Color.clear;
+                _cam.backgroundColor = BetterBodiesLook.Drawn(_clone) ? PreviewSolid : Color.clear;
                 _cam.Render();
             }
             finally
@@ -448,8 +448,8 @@ namespace VillagePlebs
             return true;
         }
 
-        // Einherjar Bodies draws its underwear from its own component's LateUpdate, so the preview must leave that one running
-        private static bool IsUnderwear(MonoBehaviour b) => b.GetType().FullName == "EinherjarBodies.Underwear";
+        // Better Bodies draws its underwear from its own component's LateUpdate, so the preview must leave that one running
+        private static bool IsUnderwear(MonoBehaviour b) => b.GetType().FullName == "BetterBodies.Underwear";
 
         private Vector3 EyeCentre()
         {
@@ -513,9 +513,9 @@ namespace VillagePlebs
                 if (vis == null) return;
             }
             _eyes = null;
-            EinherjarLook.Apply(_clone, Current.EiLook);
-            EinherjarLook.ApplyTattoos(_clone, Current.EiTattoos);
-            EinherjarLook.ApplyUnderwear(_clone, Current.EiUnderwear);
+            BetterBodiesLook.Apply(_clone, Current.EiLook);
+            BetterBodiesLook.ApplyTattoos(_clone, Current.EiTattoos);
+            BetterBodiesLook.ApplyUnderwear(_clone, Current.EiUnderwear);
             CurrentModelIndex?.SetValue(vis, -1);
             vis.SetModel(Current.Model);
             vis.SetHairItem(Current.Hair);
@@ -582,22 +582,22 @@ namespace VillagePlebs
         {
             SetToggle(_maleBtn, Current.Model == 0);
             SetToggle(_femaleBtn, Current.Model == 1);
-            bool einherjar = EinherjarLook.Replaces(Current.Model);
-            if (_einherjarLook != null) _einherjarLook.SetActive(einherjar);
+            bool bodies = BetterBodiesLook.Replaces(Current.Model);
+            if (_bodyLook != null) _bodyLook.SetActive(bodies);
             if (_beardGroup != null) _beardGroup.SetActive(Current.Model == 0);
             if (_hairName != null) _hairName.text = Words.Show(Looks.StyleName(Current.Hair, Looks.Hairs()));
             if (_beardName != null) _beardName.text = Words.Show(Looks.StyleName(Current.Beard, Looks.Beards()));
             _skinSlider?.SetValueWithoutNotify(Current.Skin);
-            _hideIris?.SetIsOnWithoutNotify(EinherjarLook.Get(Current.EiLook, "HideIris") > 0.5f);
+            _hideIris?.SetIsOnWithoutNotify(BetterBodiesLook.Get(Current.EiLook, "HideIris") > 0.5f);
             _hairToneSlider?.SetValueWithoutNotify(Current.HairTone);
             _hairShadeSlider?.SetValueWithoutNotify(Current.HairShade);
             if (_tattooDesigns.Length > 0)
             {
-                string[] inks = EinherjarLook.TattooInkNames();
+                string[] inks = BetterBodiesLook.TattooInkNames();
                 for (int area = 0; area < _tattooDesigns.Length; area++)
                 {
-                    string[] designs = EinherjarLook.TattooDesignNames(area);
-                    int design = EinherjarLook.TattooDesign(Current.EiTattoos, area), ink = EinherjarLook.TattooInk(Current.EiTattoos, area);
+                    string[] designs = BetterBodiesLook.TattooDesignNames(area);
+                    int design = BetterBodiesLook.TattooDesign(Current.EiTattoos, area), ink = BetterBodiesLook.TattooInk(Current.EiTattoos, area);
                     _tattooDesigns[area].text = design > 0 && design <= designs.Length ? designs[design - 1] : Localization.instance.Localize("$menu_none");
                     _tattooInks[area].text = design > 0 && ink >= 0 && ink < inks.Length ? inks[ink] : "";
                 }

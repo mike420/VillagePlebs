@@ -44,9 +44,9 @@ namespace VillagePlebs
             z.Set(EiLookKey, look ?? "");
             z.Set(EiTattooKey, tattoos ?? "");
             z.Set(EiUnderwearKey, underwear ?? "");
-            EinherjarLook.Apply(c.gameObject, look);
-            EinherjarLook.ApplyTattoos(c.gameObject, tattoos);
-            EinherjarLook.ApplyUnderwear(c.gameObject, underwear);
+            BetterBodiesLook.Apply(c.gameObject, look);
+            BetterBodiesLook.ApplyTattoos(c.gameObject, tattoos);
+            BetterBodiesLook.ApplyUnderwear(c.gameObject, underwear);
         }
 
         public static bool HasEiLook(string look, string tattoos, string underwear) => !string.IsNullOrEmpty(look) || !string.IsNullOrEmpty(tattoos) || !string.IsNullOrEmpty(underwear);

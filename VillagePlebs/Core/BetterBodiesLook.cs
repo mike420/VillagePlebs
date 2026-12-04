@@ -6,12 +6,12 @@ using UnityEngine;
 namespace VillagePlebs
 {
     /// <summary>
-    /// Einherjar Bodies' look API, found by name when that mod is installed: a companion's eyes, underwear and tattoos on its bodies.
+    /// Better Bodies' look API, found by name when that mod is installed: a companion's eyes, underwear and tattoos on its bodies.
     /// A look is the eyes as text; its fields (EyeHue, EyeSaturation, EyeValue, Glow, IrisSize, HideIris) are each from 0 to 1.
     /// </summary>
-    internal static class EinherjarLook
+    internal static class BetterBodiesLook
     {
-        private const string Guid = "MagicMike.EinherjarBodies";
+        private const string Guid = "MagicMike.BetterBodies";
         private const int ApiVersion = 1;
 
         private static bool _looked;
@@ -39,11 +39,11 @@ namespace VillagePlebs
             try
             {
                 if (!Chainloader.PluginInfos.TryGetValue(Guid, out BepInEx.PluginInfo plugin) || plugin.Instance == null) return;
-                Type api = plugin.Instance.GetType().Assembly.GetType("EinherjarBodies.EinherjarLookApi");
+                Type api = plugin.Instance.GetType().Assembly.GetType("BetterBodies.BetterBodiesLookApi");
                 FieldInfo version = api?.GetField("Version", BindingFlags.Public | BindingFlags.Static);
                 if (version == null || (int)version.GetValue(null) != ApiVersion)
                 {
-                    VillagePlebsPlugin.Instance?.Note("Einherjar Bodies is installed without a look API this version understands: companions keep their default look");
+                    VillagePlebsPlugin.Instance?.Note("Better Bodies is installed without a look API this version understands: companions keep their default look");
                     return;
                 }
                 _replaces = Bind<Func<int, bool, bool>>(api, "Replaces");
@@ -62,12 +62,12 @@ namespace VillagePlebs
                 _underwearPart = Bind<Func<string, int, float>>(api, "UnderwearPart");
                 _setUnderwearPart = Bind<Func<string, int, float, string>>(api, "SetUnderwearPart");
                 _applyUnderwear = Bind<Action<GameObject, string>>(api, "ApplyUnderwear");
-                VillagePlebsPlugin.Instance?.Note("Einherjar Bodies found: companions can be given its eye colours, underwear colours and tattoos");
+                VillagePlebsPlugin.Instance?.Note("Better Bodies found: companions can be given its eye colours, underwear colours and tattoos");
             }
             catch (Exception e)
             {
                 _applyLook = null;
-                VillagePlebsPlugin.Instance?.Warn("Could not use Einherjar Bodies' look API: " + e.Message);
+                VillagePlebsPlugin.Instance?.Warn("Could not use Better Bodies' look API: " + e.Message);
             }
         }
 
@@ -77,7 +77,7 @@ namespace VillagePlebs
             return (T)Delegate.CreateDelegate(typeof(T), method);
         }
 
-        // Whether this model is drawn with an Einherjar body for a companion
+        // Whether this model is drawn with a Better Bodies body for a companion
         public static bool Replaces(int model) => Available && _replaces(model, false);
 
         public static string DefaultLook() => Available ? _defaultLook() : "";
