@@ -7,6 +7,15 @@
 </thead>
 <tbody>
   <tr>
+    <td>1.1.0</td>
+    <td>
+    <ul>
+      <li>Valheim 1.0.32 update.</li>
+      <li>Code refinement.</li>
+    </ul>
+    </td>
+  </tr>
+  <tr>
     <td>1.0.9</td>
     <td>
     <ul>
