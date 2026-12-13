@@ -67,6 +67,10 @@
     <Compile Include="..\Shared\ModSettings\*.cs">
       <Link>ModSettings\%(Filename)%(Extension)</Link>
     </Compile>
+    <EmbeddedResource Include="..\Shared\Translations\**\ModSettings.json">
+      <Link>ModSettings\Translations\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <LogicalName>modsettings/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
     <Content Include="Package\icon.png" />
