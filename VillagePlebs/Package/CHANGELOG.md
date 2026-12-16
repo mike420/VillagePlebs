@@ -7,6 +7,23 @@
 </thead>
 <tbody>
   <tr>
+    <td>1.1.2</td>
+    <td>
+    <ul>
+      <li>Companions find doors in large bases.</li>
+      <li>Companions accept a better-quality copy of gear they already have, and arrows when that slot is full.</li>
+      <li>Releasing a companion no longer loses items that don't fit in a crate, and a companion that wakes again keeps all its gear.</li>
+      <li>Catching up on time away no longer counts the same tree, rock or bush twice.</li>
+      <li>Repairing the base no longer stops at the first piece that can't be repaired.</li>
+      <li>Chat orders only match whole word starts: "there" no longer makes a companion come to you.</li>
+      <li>Changing a ship's course while it is being planned no longer puts it back on the old one.</li>
+      <li>Bed pins come back on the map after logging out and in again.</li>
+      <li>Settings panel (F7): commas are kept in text settings such as Skip Items.</li>
+      <li>Better performance: walking, way-finding, looting and map pins.</li>
+    </ul>
+    </td>
+  </tr>
+  <tr>
     <td>1.1.1</td>
     <td>
     <ul>
