@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using UnityEngine;
@@ -14,11 +15,15 @@ namespace VillagePlebs
 
         public static bool IsHammer(ItemDrop.ItemData i) => i.m_shared.m_buildPieces != null && i.m_shared.m_buildPieces.name.IndexOf("Hammer", StringComparison.OrdinalIgnoreCase) >= 0;
 
-        public static WearNTear Damaged(Humanoid me, Vector3 at, float range, Func<Component, bool> allowed)
+        public static WearNTear Damaged(Humanoid me, Vector3 at, float range, Func<Component, bool> allowed) =>
+            AllDamaged(me, at, range).Take(3).FirstOrDefault(w => allowed(w));
+
+        // Nearest first.
+        private static IEnumerable<WearNTear> AllDamaged(Humanoid me, Vector3 at, float range)
         {
             return Physics.OverlapSphere(at, range, Pieces).Select(c => c.GetComponentInParent<WearNTear>()).Where(w => w != null).Distinct()
                 .Where(w => w.GetHealthPercentage() < 0.9f && Repairable(w))
-                .OrderBy(w => Vector3.Distance(w.transform.position, me.transform.position)).Take(3).FirstOrDefault(w => allowed(w));
+                .OrderBy(w => Vector3.Distance(w.transform.position, me.transform.position));
         }
 
         private static bool Repairable(WearNTear w)
@@ -50,11 +55,10 @@ namespace VillagePlebs
         public static int FixAll(BrainState st, Vector3 center, float radius)
         {
             int n = 0;
-            for (int i = 0; i < 200; i++)
+            foreach (WearNTear w in AllDamaged(st.Body, center, radius).ToList())
             {
-                WearNTear w = Damaged(st.Body, center, radius, c => true);
-                if (w == null || !Fix(st, w)) break;
-                n++;
+                if (n >= 200 || Hammer(st.Body) == null) break;
+                if (Fix(st, w)) n++;
             }
             return n;
         }

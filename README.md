@@ -27,7 +27,7 @@ The player-facing description, features and settings are in [VillagePlebs/Packag
 
 3. Build `VillagePlebs.sln` in Visual Studio, or with `msbuild VillagePlebs.sln -restore -p:Configuration=Release`.
 
-A build copies `VillagePlebs.dll` to `BepInEx\plugins\VillagePlebs` and the translations to `BepInEx\config\VillagePlebs\Translations`. A Release build also updates the version in `Package\manifest.json`, regenerates `Nexus\README.txt` from `Package\README.md`, and zips a Thunderstore package into `VillagePlebs\ThunderStore`.
+A build copies `VillagePlebs.dll` to `BepInEx\plugins\VillagePlebs` and the translations to `BepInEx\config\VillagePlebs\Translations`. A Release build also updates the version in `Package\manifest.json` and zips a Thunderstore package into `VillagePlebs\ThunderStore`.
 
 ## Translations
 

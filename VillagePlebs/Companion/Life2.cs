@@ -270,21 +270,23 @@ namespace VillagePlebs
             foreach (var kv in st.LootDrops)
             {
                 ItemDrop d = kv.Key;
-                if (Time.time - kv.Value < 0.6f || st.LootSkip.Contains(d) || !inv.CanAddItem(d.m_itemData)) continue;
+                if (Time.time - kv.Value < 0.6f || st.LootSkip.Contains(d)) continue;
                 float dist = Vector3.Distance(d.transform.position, me.transform.position);
-                if (dist < 40f && dist < best) { best = dist; next = d; }
+                if (dist < 40f && dist < best && inv.CanAddItem(d.m_itemData)) { best = dist; next = d; }
             }
-            foreach (ItemDrop d in Drops())
-            {
-                if (d == null || st.LootSkip.Contains(d) || !inv.CanAddItem(d.m_itemData) || !Wants(me, d)) continue;
-                foreach (Spot s in st.LootSpots)
+            // How near it is comes first: whether it fits and is wanted takes far longer to find out, and this goes over every drop there is.
+            if (st.LootSpots.Count > 0)
+                foreach (ItemDrop d in Drops())
                 {
-                    float fromSpot = Vector3.Distance(d.transform.position, s.Pos);
-                    if (fromSpot > 8f || s.Before.Contains(d.GetInstanceID())) continue;
-                    float dist = Vector3.Distance(d.transform.position, me.transform.position);
-                    if (dist < best) { best = dist; next = d; }
+                    if (d == null) continue;
+                    Vector3 at = d.transform.position;
+                    float dist = Vector3.Distance(at, me.transform.position);
+                    if (dist >= best) continue;
+                    bool fresh = false;
+                    foreach (Spot s in st.LootSpots)
+                        if (Vector3.Distance(at, s.Pos) <= 8f && !s.Before.Contains(d.GetInstanceID())) { fresh = true; break; }
+                    if (fresh && !st.LootSkip.Contains(d) && inv.CanAddItem(d.m_itemData) && Wants(me, d)) { best = dist; next = d; }
                 }
-            }
             if (next == null) { st.LootSpots.RemoveAll(s => Time.time - s.At > 20f); return false; }
             if (Carry.Weight(me) + next.m_itemData.GetWeight() > Carry.Max(me)) { st.LootDrops.RemoveAll(kv => kv.Key == next); return false; }
             st.LootTarget = next;

@@ -255,7 +255,8 @@ namespace VillagePlebs
                 }
             }
             ItemDrop.ItemData old = In(c, slot);
-            if (old != null && old.m_shared.m_name != item.m_shared.m_name)
+            // Out of the way unless the new one can stack onto it: a better copy of the same thing used to be refused.
+            if (old != null && (old.m_shared.m_name != item.m_shared.m_name || old.m_quality != item.m_quality || old.m_stack >= old.m_shared.m_maxStackSize))
             {
                 if (c.IsItemEquiped(old)) c.UnequipItem(old, false);
                 old.m_equipped = false;

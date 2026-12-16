@@ -114,6 +114,7 @@ namespace VillagePlebs
             int counter = 0;
             open.Add((Vector2.Distance(start, goal), counter++, start));
             Vector2Int[] dirs = { new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1), new Vector2Int(1, 1), new Vector2Int(1, -1), new Vector2Int(-1, 1), new Vector2Int(-1, -1) };
+            var side = new bool[4];
             int expanded = 0;
             Vector2Int? reached = null;
             while (open.Count > 0 && expanded++ < maxNodes)
@@ -124,12 +125,15 @@ namespace VillagePlebs
                 Vector2Int k = cur.k;
                 float y = height[k];
                 if ((k - goal).sqrMagnitude <= 2 && Mathf.Abs(y - to.y) < 1.5f) { reached = k; break; }
-                foreach (Vector2Int d in dirs)
+                for (int i = 0; i < dirs.Length; i++)
                 {
-                    Vector2Int n = k + d;
+                    Vector2Int d = dirs[i], n = k + d;
+                    if (i < 4) side[i] = false;
                     if (n.x < 0 || n.y < 0 || n.x > w || n.y > h) continue;
+                    // Cutting a corner needs room on both sides of it, which the first four directions have just been tried for.
+                    if (i >= 4 && (!side[d.x > 0 ? 0 : 1] || !side[d.y > 0 ? 2 : 3])) continue;
                     if (!Stand(me, At(n, y), y, out float ny)) continue;
-                    if (d.x != 0 && d.y != 0 && (!Stand(me, At(new Vector2Int(k.x + d.x, k.y), y), y, out _) || !Stand(me, At(new Vector2Int(k.x, k.y + d.y), y), y, out _))) continue;
+                    if (i < 4) side[i] = true;
                     float g = cost[k] + (d.x != 0 && d.y != 0 ? 1.414f : 1f) + Mathf.Abs(ny - y) * 0.5f;
                     if (cost.TryGetValue(n, out float had) && had <= g) continue;
                     cost[n] = g; height[n] = ny; came[n] = k;

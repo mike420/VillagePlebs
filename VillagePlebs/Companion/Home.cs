@@ -47,6 +47,7 @@ namespace VillagePlebs
         public static void HandOver(Humanoid c, Player p)
         {
             long id = Companion.IdOf(c);
+            if (id == 0L) return;
             foreach (Container chest in Loaded.All<Container>().Where(x => x != null && IdOn(x) == id).ToList())
             {
                 if (!Claim(chest)) continue;
@@ -260,9 +261,10 @@ namespace VillagePlebs
         public static List<Container> Chests(Humanoid c)
         {
             long id = Companion.IdOf(c);
+            if (id == 0L) return new List<Container>();
             if (_chestCache.TryGetValue(id, out var hit) && Time.time - hit.Key < 4f) return hit.Value.Where(x => x != null).ToList();
             List<Container> claimed = Loaded.All<Container>().Where(x => x != null && IdOn(x) == id).OrderBy(x => x.GetInstanceID()).ToList();
-            if (id != 0L) foreach (Container bad in claimed.Where(NotStorage)) LetGo(bad, c);
+            foreach (Container bad in claimed.Where(NotStorage)) LetGo(bad, c);
             List<Container> found = claimed.Where(IsChest).ToList();
             _chestCache[id] = new KeyValuePair<float, List<Container>>(Time.time, found);
             return found;
@@ -271,7 +273,7 @@ namespace VillagePlebs
         public static Bed BedOf(Humanoid c)
         {
             long id = Companion.IdOf(c);
-            return Loaded.All<Bed>().FirstOrDefault(b => IdOn(b) == id);
+            return id == 0L ? null : Loaded.All<Bed>().FirstOrDefault(b => IdOn(b) == id);
         }
 
         private static float _nextTick, _nextSnapshot;
@@ -379,7 +381,7 @@ namespace VillagePlebs
             foreach (long gone in BedPins.Keys.Where(k => !want.ContainsKey(k)).ToList()) { Minimap.instance.RemovePin(BedPins[gone]); BedPins.Remove(gone); }
             foreach (Profile prof in want.Values)
             {
-                if (!BedPins.TryGetValue(prof.Id, out Minimap.PinData pin) || pin == null)
+                if (!BedPins.TryGetValue(prof.Id, out Minimap.PinData pin) || pin == null || !GameFields.Pins(Minimap.instance).Contains(pin))
                     BedPins[prof.Id] = pin = Minimap.instance.AddPin(prof.Bed, Minimap.PinType.Bed, T("villagepleb_home_bed_of", prof.Name), false, false, 0L);
                 pin.m_pos = prof.Bed;
             }

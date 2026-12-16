@@ -281,11 +281,12 @@ namespace VillagePlebs
                 if (!view.IsOwner()) view.ClaimOwnership();
                 Vector3 to = pos - rot * Vector3.forward * 2f + rot * Vector3.right * ((n % 2 == 0 ? 1f : -1f) * ((n + 1) / 2) * 1.2f);
                 n++;
+                bool wasInside = c.transform.position.y > 3000f;
                 c.transform.position = to;
                 Rigidbody body = c.GetComponent<Rigidbody>();
                 if (body != null) { body.position = to; body.linearVelocity = Vector3.zero; }
                 view.GetZDO().SetPosition(to);
-                Brain.Get(c)?.Remember(Words.P(dungeon ? "villagepleb_patches_into_dungeon" : pos.y > 3000f || c.transform.position.y > 3000f ? "villagepleb_patches_came_out" : "villagepleb_patches_through_portal"));
+                Brain.Get(c)?.Remember(Words.P(dungeon ? "villagepleb_patches_into_dungeon" : wasInside ? "villagepleb_patches_came_out" : "villagepleb_patches_through_portal"));
                 VillagePlebsPlugin.Instance?.Note($"{Companion.NameOf(c)} goes {(dungeon ? "into the dungeon" : "through")} with {__instance.GetPlayerName()}");
                 if (dungeon) { Journal.Place(c, "dungeon", true); Banter.Dungeon(c); }
             }

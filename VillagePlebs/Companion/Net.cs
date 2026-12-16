@@ -16,8 +16,10 @@ namespace VillagePlebs
         public const string CrateKey = "vp_fallen";
         private const string MarkerKey = "villagepleb_net_marker";
 
-        private class Seen { public string Line; public float At; public string Master; }
-        private class Fallen { public string Name, Master; public Vector3 Pos; public float At; public long Id, MasterId; }
+        private class Seen { public Dot At; public float Time; }
+        // Where a companion is, for the map.
+        private struct Dot { public long Id; public string Name, Master; public Vector3 Pos; }
+        private class Fallen { public string Name, Master; public Vector3 Pos; public float At; public long Id, MasterId; public bool Grave; }
 
         private static readonly Dictionary<long, Seen> Remote = new Dictionary<long, Seen>();
         private static readonly List<Fallen> RecentlyFallen = new List<Fallen>();
@@ -40,20 +42,30 @@ namespace VillagePlebs
             RemoveLivePins();
             Unregister();
             _registeredOn = null;
+            Forget();
+        }
+
+        // What was heard in one world is no use in the next.
+        private static void Forget()
+        {
             Remote.Clear();
             RecentlyFallen.Clear();
             LastSent.Clear();
+            Heard.Clear();
+            _far = new List<ZDO>();
+            _nextFar = 0f;
+            _peers = 0;
         }
 
         public static void Update(Player me)
         {
             ZRoutedRpc rpc = ZRoutedRpc.instance;
-            if (rpc == null) { _registeredOn = null; return; }
+            if (rpc == null) { if (_registeredOn != null) { _registeredOn = null; Forget(); } return; }
             if (Time.frameCount <= _registerAfterFrame) return;
             if (rpc != _registeredOn)
             {
                 _registeredOn = rpc;
-                Remote.Clear();
+                Forget();
                 Unregister();
                 rpc.Register<string>(RpcStats, OnStats);
                 rpc.Register<string>(RpcFallen, OnFallen);
@@ -100,15 +112,12 @@ namespace VillagePlebs
         {
             if (Minimap.instance == null) { LivePins.Clear(); return; }
             var seen = new HashSet<long>();
-            foreach (string line in CompanionLines())
+            foreach (Dot d in Dots())
             {
-                string[] f = line.Split('|');
-                if (f.Length < 6 || !long.TryParse(f[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out long id)) continue;
-                var pos = new Vector3(P(f[3]), P(f[4]), P(f[5]));
-                seen.Add(id);
-                if (!LivePins.TryGetValue(id, out Minimap.PinData pin) || !GameFields.Pins(Minimap.instance).Contains(pin))
-                    LivePins[id] = pin = Minimap.instance.AddPin(pos, Minimap.PinType.Player, f[1], false, false, 0L);
-                pin.m_pos = pos;
+                seen.Add(d.Id);
+                if (!LivePins.TryGetValue(d.Id, out Minimap.PinData pin) || !GameFields.Pins(Minimap.instance).Contains(pin))
+                    LivePins[d.Id] = pin = Minimap.instance.AddPin(d.Pos, Minimap.PinType.Player, d.Name, false, false, 0L);
+                pin.m_pos = d.Pos;
             }
             foreach (long gone in LivePins.Keys.Where(k => !seen.Contains(k)).ToList())
             {
@@ -224,7 +233,7 @@ namespace VillagePlebs
         {
             string[] f = (line ?? "").Split('|');
             if (f.Length < 6 || !long.TryParse(f[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out long id)) return;
-            Remote[id] = new Seen { Line = line, At = Time.time, Master = f[2] };
+            Remote[id] = new Seen { At = new Dot { Id = id, Name = f[1], Master = f[2], Pos = new Vector3(P(f[3]), P(f[4]), P(f[5])) }, Time = Time.time };
         }
 
         private static List<ZDO> _far = new List<ZDO>();
@@ -247,12 +256,12 @@ namespace VillagePlebs
             return _far;
         }
 
-        private static List<string> CompanionLines()
+        private static List<Dot> Dots()
         {
-            var lines = new List<string>();
+            var dots = new List<Dot>();
             try
             {
-                if (ZNet.instance == null) return lines;
+                if (ZNet.instance == null) return dots;
                 var online = new HashSet<string>(ZNet.instance.GetPlayerList().Select(p => p.m_name));
                 var have = new HashSet<long>();
                 foreach (Humanoid c in Companion.All())
@@ -261,13 +270,13 @@ namespace VillagePlebs
                     if (c.IsDead() || Shopping.Away(c) || !online.Contains(Companion.Zdo(c).GetString(Keys.MasterName, ""))) continue;
                     long cid = Companion.IdOf(c);
                     bool runHere = c.GetComponent<ZNetView>().IsOwner();
-                    if (!runHere && Remote.TryGetValue(cid, out Seen s) && Time.time - s.At < 6f) continue;
-                    lines.Add(StatsLine(c));
+                    if (!runHere && Remote.TryGetValue(cid, out Seen s) && Time.time - s.Time < 6f) continue;
+                    dots.Add(new Dot { Id = cid, Name = Clean(Companion.NameOf(c)), Master = Clean(Companion.Zdo(c).GetString(Keys.MasterName, "")), Pos = c.transform.position });
                     have.Add(cid);
                 }
-                foreach (var kv in Remote.Where(kv => Time.time - kv.Value.At < 8f && !have.Contains(kv.Key) && online.Contains(kv.Value.Master) && !Shopping.Away(VillagePlebs.Remote.Find(kv.Key))))
+                foreach (var kv in Remote.Where(kv => Time.time - kv.Value.Time < 8f && !have.Contains(kv.Key) && online.Contains(kv.Value.At.Master) && !Shopping.Away(VillagePlebs.Remote.Find(kv.Key))))
                 {
-                    lines.Add(kv.Value.Line);
+                    dots.Add(kv.Value.At);
                     have.Add(kv.Key);
                 }
                 // Your own that are too far away to be loaded: where the world last had them.
@@ -275,13 +284,12 @@ namespace VillagePlebs
                 {
                     long cid = z.GetLong(Keys.Id, 0L);
                     if (have.Contains(cid) || Shopping.Away(z)) continue;
-                    Vector3 p = z.GetPosition();
-                    lines.Add(string.Join("|", cid.ToString(CultureInfo.InvariantCulture), Clean(z.GetString(Keys.Name, "")), Clean(z.GetString(Keys.MasterName, "")), F(p.x), F(p.y), F(p.z)));
+                    dots.Add(new Dot { Id = cid, Name = Clean(z.GetString(Keys.Name, "")), Master = Clean(z.GetString(Keys.MasterName, "")), Pos = z.GetPosition() });
                 }
-                RecentlyFallen.RemoveAll(f => Time.time - f.At > 600f || (Time.time - f.At > 10f && lines.Any(l => l.Split('|')[2] == f.Master)));
+                RecentlyFallen.RemoveAll(f => Time.time - f.At > 600f || (Time.time - f.At > 10f && dots.Any(d => d.Master == f.Master)));
             }
-            catch (Exception) { lines.Clear(); }
-            return lines;
+            catch (Exception) { dots.Clear(); }
+            return dots;
         }
 
         public static void AnnounceFall(Humanoid c, Vector3 pos, bool grave, bool lost = false)
@@ -313,7 +321,8 @@ namespace VillagePlebs
             }
             RecentlyFallen.RemoveAll(x => x.Name == f[0] && x.Master == f[1]);
             RecentlyFallen.Add(new Fallen { Name = f[0], Master = f[1], Pos = pos, At = Time.time,
-                Id = f.Length >= 7 && long.TryParse(f[5], out long fid) ? fid : 0L, MasterId = f.Length >= 7 && long.TryParse(f[6], out long fm) ? fm : 0L });
+                Id = f.Length >= 7 && long.TryParse(f[5], out long fid) ? fid : 0L, MasterId = f.Length >= 7 && long.TryParse(f[6], out long fm) ? fm : 0L,
+                Grave = f.Length < 8 || f[7] == "1" });
             if (Player.m_localPlayer != null && f[1] != Player.m_localPlayer.GetPlayerName())
                 Player.m_localPlayer.Message(MessageHud.MessageType.TopLeft, T("villagepleb_net_fallen_other", f[1], f[0]));
         }
@@ -403,15 +412,17 @@ namespace VillagePlebs
 
         private static IEnumerator TellNewcomers()
         {
+            ZRoutedRpc rpc = ZRoutedRpc.instance;
             yield return new WaitForSeconds(10f);
+            if (rpc != ZRoutedRpc.instance) yield break;
             foreach (Minimap.PinData pin in Markers().ToList())
             {
                 if (!IsMarker(pin.m_name, out string name)) continue;
                 Send(RpcFallen, string.Join("|", Clean(name), "", F(pin.m_pos.x), F(pin.m_pos.y), F(pin.m_pos.z)));
             }
-            foreach (Fallen f in RecentlyFallen.Where(x => x.Id != 0L))
+            foreach (Fallen f in RecentlyFallen.Where(x => x.Id != 0L).ToList())
                 Send(RpcFallen, string.Join("|", Clean(f.Name), Clean(f.Master), F(f.Pos.x), F(f.Pos.y), F(f.Pos.z),
-                    f.Id.ToString(CultureInfo.InvariantCulture), f.MasterId.ToString(CultureInfo.InvariantCulture)));
+                    f.Id.ToString(CultureInfo.InvariantCulture), f.MasterId.ToString(CultureInfo.InvariantCulture), f.Grave ? "1" : "0"));
         }
     }
 }

@@ -194,6 +194,12 @@ namespace VillagePlebs
             }
             int left = inv.NrOfItems();
             if (left > 0) Tomb(c, inv, c.transform.position, c.transform.rotation);
+            // Whatever the crate could not take goes on the ground, rather than away with the companion.
+            foreach (ItemDrop.ItemData item in inv.GetAllItems().ToList())
+            {
+                ItemDrop.DropItem(item, item.m_stack, c.transform.position + Vector3.up + Random.insideUnitSphere * 0.5f, Quaternion.identity);
+                inv.RemoveItem(item);
+            }
             Home.HandOver(c, p);
             VillagePlebsPlugin.Instance?.Note($"The companion {NameOf(c)} was released: {stored} item stacks into its chests, {left} into a crate where it stood");
             VillagePlebsPlugin.Tell(P(left > 0 ? "villagepleb_companion_released_crate" : "villagepleb_companion_released", NameOf(c)));
@@ -263,7 +269,7 @@ namespace VillagePlebs
             if (string.IsNullOrEmpty(packed)) return 0;
             try
             {
-                var temp = new Inventory("kept", null, 8, 4);
+                var temp = new Inventory("kept", null, Gear.Width, Gear.Rows);
                 temp.Load(new ZPackage(System.Convert.FromBase64String(packed)));
                 int n = 0;
                 foreach (ItemDrop.ItemData item in temp.GetAllItems().ToList())

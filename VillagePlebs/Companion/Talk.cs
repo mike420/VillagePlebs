@@ -76,11 +76,19 @@ namespace VillagePlebs
             foreach (var i in Intents)
                 foreach (string w in i.words)
                 {
-                    int at = r.IndexOf(w, StringComparison.Ordinal);
+                    int at = WordAt(r, w);
                     if (at < 0 || at > bestAt || at == bestAt && w.Length <= bestLength) continue;
                     best = i.id; bestAt = at; bestLength = w.Length;
                 }
             return best;
+        }
+
+        // Where the words are said, from the start of a word: "there" has no "here" in it.
+        private static int WordAt(string said, string words)
+        {
+            int at = said.IndexOf(words, StringComparison.Ordinal);
+            while (at > 0 && char.IsLetterOrDigit(said[at - 1])) at = said.IndexOf(words, at + 1, StringComparison.Ordinal);
+            return at;
         }
 
         private static void Do(Humanoid c, Player me, string intent, string said)

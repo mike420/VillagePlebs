@@ -94,6 +94,8 @@ namespace VillagePlebs
             _generation++;
             Ready = Building = false;
             _depth = _clear = _from = null; _comp = null; _cost = null;
+            _labelsStale = false;
+            while (Newly.TryDequeue(out _)) { }
         }
 
         // Starts charting this world's seas if that is not done yet.

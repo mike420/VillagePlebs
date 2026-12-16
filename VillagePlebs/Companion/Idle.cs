@@ -201,7 +201,8 @@ namespace VillagePlebs
                 if (st.SitChair != null) { HoldChair(st); Brain.Status(st, P("villagepleb_idle_status_sitting_with_you")); return true; }
                 if (!st.Sitting)
                 {
-                    Chair chair = youSit ? FreeChairs(you, 4f, me).FirstOrDefault() : null;
+                    if (youSit && Time.time >= st.NextSeatLook) { st.NextSeatLook = Time.time + 1f; st.SeatByYou = FreeChairs(you, 4f, me).FirstOrDefault(); }
+                    Chair chair = youSit && Free(st.SeatByYou, me) && Vector3.Distance(st.SeatByYou.m_attachPoint.position, you) < 8f ? st.SeatByYou : null;
                     if (chair != null)
                     {
                         float cd = Vector3.Distance(chair.m_attachPoint.position, me.transform.position);

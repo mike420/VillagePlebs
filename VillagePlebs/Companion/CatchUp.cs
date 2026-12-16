@@ -108,8 +108,6 @@ namespace VillagePlebs
             var got = new Dictionary<string, int>();
             var notes = new List<string>();
             bool full = false;
-            var also = new List<string>();
-            var did0 = new List<string>();
             float budget = seconds;
             int felled = 0, mined = 0, picked = 0, fights = 0, harvested = 0, sown = 0;
             string fellTo = null;
@@ -185,11 +183,14 @@ namespace VillagePlebs
             targets = targets.OrderBy(t => hungry && Work.Edible(t) ? 0 : st.Goal != null && Work.Drops(t).Any(st.Goal.Wants) ? 1 : 2)
                              .ThenBy(t => Vector3.Distance(t.transform.position, center)).ToList();
 
+            // What it has had already: felled or picked things are still there until the frame ends, and it goes over the list once per duty.
+            var taken = new HashSet<Component>();
             void Gather(Func<bool> done)
             {
             foreach (Component t in targets)
             {
                 if (budget <= 0f || done != null && done()) break;
+                if (taken.Contains(t)) continue;
                 if (Free(me) <= 1) { full = true; break; }
                 switch (t)
                 {
@@ -199,13 +200,13 @@ namespace VillagePlebs
                         foreach (GameObject extra in p.m_extraDrops.GetDropList()) Add(got, extra, 1);
                         p.GetComponent<ZNetView>()?.InvokeRPC(ZNetView.Everybody, "RPC_SetPicked", true);
                         EpicMmo.Worked(me, p, EpicMmo.Work.Pick, away: true);
-                        budget -= 15f; picked++;
+                        taken.Add(p); budget -= 15f; picked++;
                         break;
                     case TreeLog log when (jobs & Job.Wood) != 0 && axe != null && axe.m_shared.m_toolTier >= log.m_minToolTier:
                         if (!Chop(me, axe, log.m_health, ref budget)) break;
                         EpicMmo.Worked(me, log, EpicMmo.Work.Tree, _hits);
                         AddTable(got, log.m_dropWhenDestroyed); AddSubLogs(got, log.m_subLogPrefab, 3);
-                        Remove(log.gameObject); felled++;
+                        taken.Add(log); Remove(log.gameObject); felled++;
                         break;
                     case TreeBase tree when (jobs & Job.Wood) != 0 && axe != null && axe.m_shared.m_toolTier >= tree.m_minToolTier:
                         if (!Chop(me, axe, tree.m_health, ref budget)) break;
@@ -215,20 +216,20 @@ namespace VillagePlebs
                         if (fallen != null) { AddTable(got, fallen.m_dropWhenDestroyed); AddSubLogs(got, fallen.m_subLogPrefab, 3); budget -= 40f; }
                         if (fallen != null) EpicMmo.WorkedAway(me, fallen.gameObject, EpicMmo.Work.Tree, Mathf.CeilToInt(fallen.m_health / _perHit));
                         if (tree.m_stubPrefab != null) UnityEngine.Object.Instantiate(tree.m_stubPrefab, tree.transform.position, tree.transform.rotation);
-                        Remove(tree.gameObject); felled++;
+                        taken.Add(tree); Remove(tree.gameObject); felled++;
                         break;
                     case MineRock5 rock5 when pick != null && pick.m_shared.m_toolTier >= rock5.m_minToolTier && (jobs & (Work.IsOre(rock5.m_dropItems) ? Job.Ore : Job.Stone)) != 0:
                         int areas = (HitAreas.GetValue(rock5) as IList)?.Count ?? 4;
                         if (!Chop(me, pick, rock5.m_health * areas, ref budget)) break;
                         EpicMmo.Worked(me, rock5, EpicMmo.Work.Mining, _hits);
                         for (int i = 0; i < areas; i++) AddTable(got, rock5.m_dropItems);
-                        Remove(rock5.gameObject); mined++;
+                        taken.Add(rock5); Remove(rock5.gameObject); mined++;
                         break;
                     case MineRock rock when pick != null && pick.m_shared.m_toolTier >= rock.m_minToolTier && (jobs & (Work.IsOre(rock.m_dropItems) ? Job.Ore : Job.Stone)) != 0:
                         if (!Chop(me, pick, rock.m_health, ref budget)) break;
                         EpicMmo.Worked(me, rock, EpicMmo.Work.Mining, _hits);
                         AddTable(got, rock.m_dropItems);
-                        Remove(rock.gameObject); mined++;
+                        taken.Add(rock); Remove(rock.gameObject); mined++;
                         break;
                     case Destructible des:
                         DropTable table = Work.DropsOf(des, out int desTier);
@@ -243,7 +244,7 @@ namespace VillagePlebs
                         if (!Chop(me, tool, frac != null ? des.m_health + frac.m_health * pieces : des.m_health, ref budget)) break;
                         EpicMmo.Worked(me, des, EpicMmo.Work.Destructible);
                         for (int i = 0; i < pieces; i++) AddTable(got, table);
-                        Remove(des.gameObject);
+                        taken.Add(des); Remove(des.gameObject);
                         if (wood) felled++; else mined++;
                         break;
                 }
@@ -321,7 +322,7 @@ namespace VillagePlebs
             Companion.SaveBag(me);
 
             Stage = "report";
-            var did = new List<string>(did0);
+            var did = new List<string>();
             if (felled > 0) did.Add(P(felled == 1 ? "villagepleb_catchup_felled_one" : "villagepleb_catchup_felled_many", felled));
             if (mined > 0) did.Add(P(mined == 1 ? "villagepleb_catchup_mined_one" : "villagepleb_catchup_mined_many", mined));
             if (picked > 0) did.Add(P(picked == 1 ? "villagepleb_catchup_picked_one" : "villagepleb_catchup_picked_many", picked));
@@ -460,8 +461,6 @@ namespace VillagePlebs
         }
 
         private static string Amount(KeyValuePair<string, int> kv, bool low) => P("villagepleb_catchup_amount", kv.Value, low ? Words.Low(kv.Key) : kv.Key);
-
-        private static string And(IEnumerable<string> parts) => parts.Aggregate((a, b) => P("villagepleb_home_and", a, b));
 
         private static readonly string[] TripKeys =
         {

@@ -474,9 +474,12 @@ namespace VillagePlebs
             if (!SeaChart.Ready) { v.NextPlan = Time.time + 2f; return; }
             v.Planning = true;
             float hull = Hull(v.Ship != null ? v.Ship : ShipPrefab(v.Prefab));
-            SeaChart.Plan(from, v.To, hull, (route, why) =>
+            Vector3 to = v.To;
+            SeaChart.Plan(from, to, hull, (route, why) =>
             {
                 v.Planning = false;
+                // Sent somewhere else while this was being worked out: it is no longer the way it is going.
+                if (v.To != to) { v.NextPlan = 0f; return; }
                 v.NextPlan = Time.time + 3f;
                 if (route != null) { v.Route = route; v.Progress = 0f; v.Best = 0f; v.Fails = 0; return; }
                 v.Fails++;

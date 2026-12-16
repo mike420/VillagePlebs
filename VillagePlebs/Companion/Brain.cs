@@ -102,6 +102,10 @@ namespace VillagePlebs
         public Vector3 CookedAt;
         public float NextPassBy;
         public Brain.DoorPlan Door;
+        public float NoDoorUntil;
+        public Vector3 NoDoorFor;
+        public Chair SeatByYou;
+        public float NextSeatLook;
         public Character StallOn;
         public float StallSince, StallHealth;
         public readonly Dictionary<Character, float> LeaveAlone = new Dictionary<Character, float>();
@@ -259,7 +263,7 @@ namespace VillagePlebs
                     st.FullPathTo = point;
                     st.NoFullPath = !FullPath(ai, pos, point);
                 }
-                partial = st.NoFullPath && (st.Door != null && Time.time < st.Door.Until && Vector3.Distance(st.Door.Target, point) < 4f || (st.Door = PlanDoor(ai, pos, point)) != null);
+                partial = st.NoFullPath && DoorFor(st, ai, pos, point) != null;
             }
             bool noHeadway = st != null && Utils.DistanceXZ(point, pos) > 30f && NoHeadway(st, pos, point);
             bool result = partial ? false : MoveToRaw(ai, dt, point, dist, canRun);
@@ -268,7 +272,7 @@ namespace VillagePlebs
             if (st != null)
             {
                 st.MoveMode = "a door";
-                DoorPlan plan = st.Door != null && Time.time < st.Door.Until && Vector3.Distance(st.Door.Target, point) < 4f ? st.Door : st.Door = PlanDoor(ai, pos, point);
+                DoorPlan plan = DoorFor(st, ai, pos, point);
                 if (plan != null)
                 {
                     if (!plan.Through)
@@ -393,6 +397,17 @@ namespace VillagePlebs
 
         internal class DoorPlan { public Door Door; public Vector3 Near, Far, Target; public float Until; public bool Through; public DoorPlan Next; }
 
+        // The way through a door it is on, or a new one. Finding none is remembered for 2 s: working it out asks for dozens of paths,
+        // and it was done again (twice) on every step of a walk with no whole way there.
+        private static DoorPlan DoorFor(BrainState st, BaseAI ai, Vector3 pos, Vector3 point)
+        {
+            if (st.Door != null && st.Door.Door != null && Time.time < st.Door.Until && Vector3.Distance(st.Door.Target, point) < 4f) return st.Door;
+            if (Time.time < st.NoDoorUntil && Vector3.Distance(st.NoDoorFor, point) < 2f) return st.Door = null;
+            st.Door = PlanDoor(ai, pos, point);
+            if (st.Door == null) { st.NoDoorUntil = Time.time + 2f; st.NoDoorFor = point; }
+            return st.Door;
+        }
+
         private static DoorPlan PlanDoor(BaseAI ai, Vector3 from, Vector3 to)
         {
             Pathfinding pf = Pathfinding.instance;
@@ -400,18 +415,14 @@ namespace VillagePlebs
             Pathfinding.AgentType agent = ai.m_pathAgentType;
             if (!pf.FindValidPoint(out Vector3 goal, to, 2.5f, agent)) goal = to;
             var doors = new List<KeyValuePair<Door, Vector3[]>>();
-            var seen = new HashSet<Door>();
-            int n = Physics.OverlapSphereNonAlloc(from, 40f, DoorHits, PieceMask);
-            for (int i = 0; i < n; i++)
+            // From the list of loaded doors, the nearest ten it can stand by: a search of everything round it filled up with walls in a base.
+            foreach (Door door in Loaded.All<Door>().Where(x => x.m_keyItem == null && Vector3.Distance(x.transform.position, from) < 40f).OrderBy(x => Vector3.Distance(x.transform.position, from)))
             {
-                Door door = DoorHits[i].GetComponentInParent<Door>();
-                if (door == null || door.m_keyItem != null || !seen.Add(door)) continue;
+                if (doors.Count >= 10) break;
                 if (!pf.FindValidPoint(out Vector3 a, door.transform.position + door.transform.forward * 1.6f, 1.5f, agent)) continue;
                 if (!pf.FindValidPoint(out Vector3 b, door.transform.position - door.transform.forward * 1.6f, 1.5f, agent)) continue;
                 doors.Add(new KeyValuePair<Door, Vector3[]>(door, new[] { a, b }));
             }
-            doors.Sort((x, y) => Vector3.Distance(x.Key.transform.position, from).CompareTo(Vector3.Distance(y.Key.transform.position, from)));
-            if (doors.Count > 10) doors.RemoveRange(10, doors.Count - 10);
 
             DoorPlan best = null;
             float bestCost = float.MaxValue;
@@ -443,29 +454,6 @@ namespace VillagePlebs
 
         private static Vector3 Side(Vector3[] sides, Vector3 from, bool near) =>
             (Vector3.Distance(sides[0], from) < Vector3.Distance(sides[1], from)) == near ? sides[0] : sides[1];
-
-        private static readonly Collider[] DoorHits = new Collider[128];
-
-        private static Door DoorOnTheWay(Vector3 from, Vector3 to)
-        {
-            Vector3 way = to - from;
-            way.y = 0f;
-            Door best = null;
-            float bestDist = float.MaxValue;
-            int n = Physics.OverlapSphereNonAlloc(from, 12f, DoorHits, PieceMask);
-            for (int i = 0; i < n; i++)
-            {
-                Door door = DoorHits[i].GetComponentInParent<Door>();
-                if (door == null || door.m_keyItem != null) continue;
-                Vector3 toDoor = door.transform.position - from;
-                toDoor.y = 0f;
-                float d = toDoor.magnitude;
-                if (d < 1f || d >= bestDist || Vector3.Angle(way, toDoor) > 90f) continue;
-                if ((Companion.Zdo(door)?.GetInt(ZDOVars.s_state, 0) ?? 0) != 0) continue;
-                best = door; bestDist = d;
-            }
-            return best;
-        }
 
         public static void Forget()
         {
@@ -642,8 +630,8 @@ namespace VillagePlebs
             if (gear != null && Containers.InUse(gear)) { ai.StopMoving(); Blocking(me) = false; SetStatus(st, P("villagepleb_brain_status_gear_open")); return true; }
             if (!st.Asleep && Carts.Tick(st, (p, dd, run) => MoveTo(ai, dt, p, dd, run), () => ai.StopMoving())) return true;
 
-            if (Time.time >= st.NextEnemyScan) { st.NextEnemyScan = Time.time + 0.25f; ScanEnemies(st, master); }
             foreach (Character e in st.Enemies) if (e != null && e.IsDead()) Loot.AddSpot(st, e.transform.position);
+            if (Time.time >= st.NextEnemyScan) { st.NextEnemyScan = Time.time + 0.25f; ScanEnemies(st, master); }
             st.Enemies.RemoveAll(e => e == null || e.IsDead());
 
             if (Time.time >= st.NextDoorLook) { st.NextDoorLook = Time.time + 0.4f; OpenDoorAhead(me); CloseBehind(st); }

@@ -112,11 +112,16 @@ namespace VillagePlebs
             public float Physical, Magic, Health, Stamina, PhysicalArmor, MagicArmor;
         }
 
+        private static readonly Dictionary<long, (float at, Bonus bonus)> Worth = new Dictionary<long, (float, Bonus)>();
+
         public static Bonus Of(Component c)
         {
             var b = new Bonus { Level = 1 };
             if (!On || c == null) return b;
-            b.Level = LevelOf(Xp(c), out _, out _);
+            // Asked for several times a step by every companion: worked out once a second for each amount of experience.
+            long xp = Xp(c);
+            if (Worth.TryGetValue(xp, out var known) && Time.time - known.at < 1f) return known.bonus;
+            b.Level = LevelOf(xp, out _, out _);
             int points = b.Level * I("freePointForLevel", 5) + I("startFreePoint", 5);
             foreach (string part in Str("levelsForBinusFreePoint").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
             {
@@ -135,6 +140,8 @@ namespace VillagePlebs
             b.PhysicalArmor = Mathf.Min(80f, b.Body * F("physicArmor", 0.15f));
             b.Health = b.Vigour * F("addHp", 1f);
             b.MagicArmor = Mathf.Min(80f, b.Vigour * F("magicArmor", 0.1f));
+            if (Worth.Count > 64) Worth.Clear();
+            Worth[xp] = (Time.time, b);
             return b;
         }
 
